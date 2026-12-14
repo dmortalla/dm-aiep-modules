@@ -22,6 +22,7 @@ class EvidenceSource(StrEnum):
 
     SYNTHETIC_OFFLINE = "synthetic_offline"
     LOCAL_PROVIDER_EXECUTION = "local_provider_execution"
+    HOSTED_PROVIDER_EXECUTION = "hosted_provider_execution"
 
 
 class CanonicalWorkflowReceipt(LiveContract):

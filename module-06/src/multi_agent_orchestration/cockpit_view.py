@@ -300,7 +300,7 @@ _GUIDANCE = {
     "start": "Start here",
     "what": "What Module 6 demonstrates",
     "demo": "Demo mode (offline, no keys)",
-    "live": "Live / BYOK (local trusted operator)",
+    "live": "Local Ollama and Live BYOK",
     "classes": "Evidence classes",
     "history": "Historical versus fresh evidence",
     "stack": "Observability: LangSmith, OpenTelemetry, Prometheus, Grafana",
@@ -317,8 +317,8 @@ GUIDANCE_SECTIONS: tuple[GuidanceSection, ...] = (
             "the sample text and select Run demonstration. Each result shows "
             "its evidence label, validated facts and local trace. Then open "
             "Operations and LangSmith tracing to compare recorded historical "
-            "evidence with an explicit current check, and Live / BYOK to see "
-            "why real inference is reserved for a trusted local operator. "
+            "evidence with an explicit current check. Local Ollama and Live BYOK "
+            "explain the two trusted-workstation launchers. "
             "Nothing on this page executes, queries or delivers anything until "
             "you select an action."
         ),
@@ -358,22 +358,15 @@ GUIDANCE_SECTIONS: tuple[GuidanceSection, ...] = (
     GuidanceSection(
         title=_GUIDANCE["live"],
         body=(
-            "Live / BYOK runs the same canonical Researcher -> Analyst -> "
-            "Critic workflow with real local model inference (local Ollama, "
-            "qwen2.5-coder:7b only) for a trusted private operator whose "
-            "embedding supplies the runtime. BYOK means that trusted runtime "
-            "brings its own provider connectivity; local Ollama inference "
-            "itself needs no credential, a credential a provider does require "
-            "is held by that runtime, and this page never asks for, "
-            "stores or displays a key. Each click is a fresh explicit "
-            "authorization for one execution under the fixed ADR-008 NORMAL "
-            "profile; credential presence alone never authorizes anything, "
-            "authority is never derived from session, environment or model "
-            "output, and there is no automatic rerun or provider escalation. "
-            "Public live is intentionally fail-closed: a public visitor must "
-            "never be able to spend an operator's compute or credentials, and "
-            "no deployment-compatible authority boundary exists, so a deployed "
-            "or stock page always reports live as unavailable."
+            "Local Ollama runs Researcher -> Analyst -> Critic on "
+            "qwen2.5-coder:7b under the fixed ADR-008 NORMAL profile and needs "
+            "no provider key. Live BYOK runs the same LangGraph plan on Gemini "
+            "from the separate workstation launcher, or for signed-in users the "
+            "deployment owner has authorized, using a single-use key "
+            "from your Google project. Each execution requires fresh explicit "
+            "authorization. Credential presence alone never authorizes anything. "
+            "Public live is intentionally fail-closed. Anonymous visitors can "
+            "explore deterministic and recorded evidence."
         ),
     ),
     GuidanceSection(
@@ -383,7 +376,8 @@ GUIDANCE_SECTIONS: tuple[GuidanceSection, ...] = (
             "status. execution_kind: deterministic_demo, canonical_live_demo "
             "(synthetic, offline; no model executed), canonical_real_local "
             "(real local inference), unavailable or not_executed. provenance: "
-            "synthetic_offline or local_provider_execution. "
+            "synthetic_offline or local_provider_execution. Live BYOK uses "
+            "hosted_provider_execution for current hosted attempts. "
             "delivery_confirmation (LangSmith only): service_read (the service "
             "returned the recorded run), accepted_only (write accepted, no "
             "read-back in the window), unverified_write (HTTP 2xx write, no "
@@ -466,8 +460,9 @@ GUIDANCE_SECTIONS: tuple[GuidanceSection, ...] = (
             "without the local stack expect an honest unavailable state, with "
             "it expect fresh current-host values beside the unchanged recorded "
             "verification. LangSmith: select the check and expect "
-            "unavailable in this posture. Live / BYOK: the action stays "
-            "disabled unless a trusted embedding supplies the runtime. Each "
+            "unavailable in this posture. Local Ollama requires its trusted "
+            "launcher; Live BYOK requires its launcher or an authorized "
+            "sign-in. Each "
             "success proves exactly what its panel states."
         ),
     ),

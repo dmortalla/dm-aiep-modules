@@ -11,6 +11,7 @@ from .live_contracts import (
     LIVE_ROLES,
     MAX_DEADLINE_MS,
     CanonicalUUID,
+    ExecutionClass,
     LiveContract,
     ModelSelection,
     ModelUsage,
@@ -160,13 +161,7 @@ class LiveTerminalObservation(LiveObservationIdentity):
                 for a, b in zip(self.roles, self.roles[1:], strict=False)
             )
             or (self.selection is None and (self.roles or self.facts.model_calls))
-            or (
-                self.selection is not None
-                and (
-                    self.selection.provider != "ollama"
-                    or self.selection.model != "qwen2.5-coder:7b"
-                )
-            )
+            or (self.selection is not None and not self._selection_matches_source())
         ):
             raise ValueError("Inconsistent terminal observation.")
         if self.outcome == Outcome.COMPLETED and (
@@ -188,6 +183,17 @@ class LiveTerminalObservation(LiveObservationIdentity):
         ):
             raise ValueError("Denial cannot invent execution facts.")
         return self
+
+    def _selection_matches_source(self) -> bool:
+        if self.evidence_source == EvidenceSource.HOSTED_PROVIDER_EXECUTION:
+            return (
+                self.selection.execution_class == ExecutionClass.HOSTED_MODEL_INFERENCE
+            )
+        return (
+            self.selection.execution_class == ExecutionClass.LOCAL_MODEL_INFERENCE
+            and self.selection.provider == "ollama"
+            and self.selection.model == "qwen2.5-coder:7b"
+        )
 
 
 _SCHEMAS = (

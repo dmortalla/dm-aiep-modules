@@ -376,6 +376,11 @@ SLA, capacity or cloud-scale validation is claimed.
 
 ### Live / BYOK reconciliation
 
+The published reconciliation below records the accepted release.
+[ADR-009](adr/009-hosted-byok-workstation.md) documents the later hosted BYOK
+candidate and its offline verification scope. Source-requirement statuses
+remain those recorded in the accepted summary.
+
 Deterministic, no-key Demo is the deployed-safe baseline. Local Live/BYOK is
 trusted-operator only: BYOK means the trusted runtime brings its own provider
 connectivity, never a public key textbox. Local Ollama inference does not itself

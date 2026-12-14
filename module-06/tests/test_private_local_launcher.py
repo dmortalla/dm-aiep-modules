@@ -59,7 +59,7 @@ def test_launcher_targets_wrapper_with_loopback_safety(monkeypatch):
     args, prog_name = calls[0]
 
     assert prog_name == "streamlit"
-    assert args[:3] == ["streamlit", "run", str(WRAPPER)]
+    assert args[:2] == ["run", str(WRAPPER)]
     assert "--server.address=127.0.0.1" in args
     assert "--server.headless=true" in args
     assert "--browser.gatherUsageStats=false" in args

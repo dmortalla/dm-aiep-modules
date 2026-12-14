@@ -4,12 +4,35 @@ import contextlib
 import io
 import ipaddress
 import json
+import os
 import socket
 import sys
 import traceback
+from pathlib import Path
 
 from .contracts import RuntimeId, WorkflowRequest
 from .errors import InvalidWorkflowRequestError
+
+
+def _use_isolated_windows_storage() -> None:
+    """Resolve CrewAI's explicit storage root before appdirs looks up a user profile."""
+    if sys.platform != "win32":
+        return
+    import appdirs
+
+    directory = os.environ.get("CREWAI_STORAGE_DIR")
+    if not directory or Path(directory).resolve() != Path.cwd().resolve():
+        return
+    original = appdirs.user_data_dir
+
+    def user_data_dir(appname=None, appauthor=None, version=None, roaming=False):
+        # CrewAI 0.193.2 passes the absolute run directory as its app name.
+        # appdirs still calls SHGetFolderPath before joining that absolute path.
+        if appname == directory and appauthor == "CrewAI" and version is None:
+            return directory
+        return original(appname, appauthor, version, roaming)
+
+    appdirs.user_data_dir = user_data_dir
 
 
 def main() -> None:
@@ -53,6 +76,7 @@ def main() -> None:
         if request.runtime != RuntimeId.CREWAI:
             raise InvalidWorkflowRequestError("Crew worker requires explicit CrewAI.")
         with contextlib.redirect_stdout(io.StringIO()):
+            _use_isolated_windows_storage()
             from ._crewai_adapter import run_crew
 
             result = run_crew(request)
@@ -64,8 +88,13 @@ def main() -> None:
             "error_type": type(exc).__name__,
             "cause": traceback.format_exc()[-4096:],
         }
-    print(json.dumps(packet))
+    print(json.dumps(packet), flush=True)
 
 
 if __name__ == "__main__":
     main()
+    if sys.platform == "win32":
+        # This pipe-only child has finished its protocol. Third-party shutdown
+        # hooks can touch unavailable native console handles after the flush.
+        # The parent still reaps the child and owns temporary-directory cleanup.
+        os._exit(0)

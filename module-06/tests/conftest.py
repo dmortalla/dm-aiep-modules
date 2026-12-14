@@ -1,5 +1,6 @@
 """Offline guards for every Module 6 test, including real SDK construction."""
 
+import asyncio
 import ipaddress
 import socket
 
@@ -18,6 +19,21 @@ def _block_canonical_default_local_gateway(monkeypatch):
     monkeypatch.setattr(
         canonical_service, "_local_gateway", _blocked_canonical_local_gateway
     )
+
+
+@pytest.fixture(autouse=True)
+def _block_real_hosted_worker(monkeypatch):
+    original = asyncio.create_subprocess_exec
+
+    async def no_live_hosted_child(*args, **kwargs):
+        if len(args) >= 3 and args[-3:-1] == (
+            "multi_agent_orchestration.hosted_gateway",
+            "hosted_gateway",
+        ):
+            pytest.fail("Hosted tests must install a synthetic child transport.")
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_live_hosted_child)
 
 
 @pytest.fixture(autouse=True)

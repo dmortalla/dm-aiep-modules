@@ -345,7 +345,7 @@ Use synthetic, non-sensitive text.
 uv run --locked --offline pytest module-06/tests -q
 ```
 
-### Trusted-local Live/BYOK
+### Local Ollama
 
 For a trusted private operator only:
 
@@ -354,6 +354,17 @@ For a trusted private operator only:
 This serves `private_local_app.py` on loopback and injects the trusted application-owned runtime capability.
 
 Do not expose the private/local launcher publicly. It is not a public multi-user service and does not establish authentication, capacity, or SLA claims.
+
+### Hosted Live BYOK candidate
+
+From the repository root, start the trusted-workstation cockpit with
+`uv run --locked --offline python module-06/run_hosted_byok.py` and open
+`http://127.0.0.1:8502`. **Live BYOK** runs the canonical LangGraph workflow
+using an explicitly authorized Gemini API key from the user's Google project.
+The seven-tab candidate keeps both live actions unavailable in the stock
+cockpit unless the deployment owner enables authorized sign-in for hosted
+BYOK, which has not been configured or deployed. See [ADR-009](docs/adr/009-hosted-byok-workstation.md) for instructions,
+offline evidence, and the pending provider and public-deployment gates.
 
 ---
 

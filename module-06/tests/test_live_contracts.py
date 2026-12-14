@@ -249,6 +249,7 @@ def test_explicit_authorization_is_distinct_from_deterministic_execution():
     assert set(ExecutionClass) == {
         ExecutionClass.DETERMINISTIC_OFFLINE,
         ExecutionClass.LOCAL_MODEL_INFERENCE,
+        ExecutionClass.HOSTED_MODEL_INFERENCE,
     }
     # A deterministic request carries no field that could express live selection.
     assert not {"authorization", "selection", "budget", "provider", "model"} & set(

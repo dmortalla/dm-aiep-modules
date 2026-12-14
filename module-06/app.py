@@ -1,6 +1,7 @@
 """Module 6 presentation only; execution, authority and curation live in services."""
 
 import streamlit as st
+from cockpit_byok_ui import render_hosted_byok
 from multi_agent_orchestration.cockpit_view import (
     CURATED_LANGSMITH_DELIVERY,
     CURATED_OPERATIONAL_PIPELINE,
@@ -140,7 +141,7 @@ st.caption(
     "Unified reviewer view: This Streamlit cockpit"
 )
 st.caption(
-    f"Mode: {orientation.value.title()} (baseline) • Local live/BYOK: "
+    f"Mode: {orientation.value.title()} (baseline) • Local Ollama: "
     f"{'available' if live_capability.local_live_available else 'unavailable'} • "
     "Public live: "
     + ("available" if live_capability.deployed_public_live_available else "unavailable")
@@ -149,11 +150,14 @@ st.caption(
     "you select a check on the Operations tab)"
 )
 
-guide_tab, demo_tab, live_tab, ops_tab, tracing_tab, implementation_tab = st.tabs(
+(
+    guide_tab, demo_tab, live_tab, hosted_tab, ops_tab, tracing_tab, implementation_tab
+) = st.tabs(
     [
         "Guide",
         "Deterministic Demo",
-        "Live / BYOK",
+        "Local Ollama",
+        "Live BYOK",
         "Operations",
         "LangSmith Tracing",
         "Implementation Evidence",
@@ -736,12 +740,8 @@ with live_tab:
         "workflow with real local inference through Ollama, for a trusted private "
         "operator only; Demo stays deterministic and needs no keys. Local Ollama "
         "inference does not itself require a credential. Public/deployed live "
-        "execution is unavailable by design: no deployment authority boundary is "
-        "accepted, so a public visitor can never spend an operator's compute or "
-        "any credential. BYOK means the operator's trusted runtime brings its own "
-        "provider connectivity, supplying a credential only where a provider needs "
-        "one and never as a secret pasted into this page; credentials and model "
-        "availability are connectivity, not execution authority."
+        "execution is unavailable. Hosted execution has its own Live BYOK tab, "
+        "with a separate boundary."
     )
     with st.container(border=True):
         st.markdown("**Execution profile**")
@@ -838,6 +838,10 @@ with live_tab:
                 f"{record.reference_id or 'none recorded'}"
             )
 
+    render_techademy_footer()
+
+with hosted_tab:
+    render_hosted_byok()
     render_techademy_footer()
 
 with ops_tab:
@@ -1115,7 +1119,7 @@ with guide_tab:
             st.markdown(
                 "- ✅ Multi-agent orchestration with clear roles and boundaries\n"
                 "- ✅ Deterministic local Demo with no model inference\n"
-                "- ✅ Operator-only live model workflow (BYOK)\n"
+                "- ✅ Local Ollama and authorized hosted Gemini (BYOK)\n"
                 "- ✅ Operational observability with OpenTelemetry, Prometheus "
                 "and Grafana\n"
                 "- ✅ AI/agent tracing with LangSmith\n"
@@ -1128,21 +1132,22 @@ with guide_tab:
             st.markdown(
                 "1. **Guide** — understand the system and workflow\n"
                 "2. **Deterministic Demo** — run a complete offline workflow\n"
-                "3. **Live / BYOK** — inspect the trusted-local live boundary\n"
-                "4. **Operations** — inspect local operational observability\n"
-                "5. **LangSmith Tracing** — inspect recorded AI/agent evidence\n"
-                "6. **Implementation Evidence** — inspect architecture-to-code proof"
+                "3. **Local Ollama** — inspect the trusted-private local workflow\n"
+                "4. **Live BYOK** — use your Gemini key where it is authorized\n"
+                "5. **Operations** — inspect local operational observability\n"
+                "6. **LangSmith Tracing** — inspect recorded AI/agent evidence\n"
+                "7. **Implementation Evidence** — inspect architecture-to-code proof"
             )
 
     st.markdown(
         "**Important**  \n"
         "This is a demonstration environment. No model or LLM inference is "
         "performed on the Deterministic Demo tab. Live model execution requires "
-        "separate trusted-local operator authorization. Local Ollama inference does "
-        "not itself need a credential; where a provider does, the operator's trusted "
-        "runtime supplies it and none is ever entered on this page; credential "
-        "presence alone never grants authority. Public live execution is not "
-        "enabled."
+        "an explicit one-run authorization from a trusted launcher or an "
+        "authorized sign-in. Local Ollama needs no key. Hosted Gemini uses the "
+        "key from your project. "
+        "Credential presence alone never grants authority. "
+        "Public live execution is not enabled."
     )
 
     with st.expander("Evidence and deployment boundaries"):

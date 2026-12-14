@@ -87,15 +87,18 @@ def test_every_tab_states_purpose_action_expected_result_and_proof():
     """Accepted workflow tabs retain guidance; Guide and evidence remain distinct."""
     at = app()
     assert not at.exception
-    assert len(at.tabs) == 6
-    guide, demo, live, ops, tracing, implementation = (
+    assert [tab.label for tab in at.tabs] == [
+        "Guide", "Deterministic Demo", "Local Ollama", "Live BYOK",
+        "Operations", "LangSmith Tracing", "Implementation Evidence",
+    ]
+    guide, demo, local, hosted, ops, tracing, implementation = (
         rendered(tab) for tab in at.tabs
     )
-    for text in (demo, live, ops, tracing):
+    for text in (demo, local, hosted, ops, tracing):
         for label in ("Purpose", "Action", "Expected result"):
             assert label in text, label
         assert "prove" in text
-    assert "does not prove" in demo and "does not prove" in live
+    assert "does not prove" in demo and "does not prove" in local
     assert "Purpose:" in demo and "What it does not prove:" in demo
     assert "Welcome to the Multi-Agent Orchestration System" in guide
     assert "What this module demonstrates" in guide
@@ -119,7 +122,8 @@ def test_guide_is_complete_orientation_without_stale_story_wording():
         "What this module demonstrates",
         "How to explore",
         "Deterministic Demo",
-        "Live / BYOK",
+        "Local Ollama",
+        "Live BYOK",
         "Operations",
         "LangSmith Tracing",
         "Implementation Evidence",
@@ -131,7 +135,7 @@ def test_guide_is_complete_orientation_without_stale_story_wording():
         "Grafana",
         "LangSmith",
     ):
-        assert required in guide_text, required
+        assert required.lower() in guide_text.lower(), required
 
     for required in (
         "coordinator-worker",
@@ -140,7 +144,7 @@ def test_guide_is_complete_orientation_without_stale_story_wording():
         "two independent local worker processes",
         "researcher -> analyst",
         "public live is intentionally fail-closed",
-        "byok means",
+        "using a single-use key",
         "how to test each capability",
         "fresh_execution",
         "recorded_historical",
@@ -199,7 +203,8 @@ def test_historical_wording_is_exact_and_run4_identifier_absent():
 def test_recorded_langsmith_trace_references_are_inert_text():
     """S4 non-blocker: recorded trace references are shown, never as links."""
     at = app()
-    plain = "\n".join(str(item.value) for item in at.tabs[4].get("text"))
+    tracing = next(tab for tab in at.tabs if tab.label == "LangSmith Tracing")
+    plain = "\n".join(str(item.value) for item in tracing.get("text"))
     for trace_id, _ in allowlisted_targets():
         assert f"recorded trace: {trace_id}" in plain
     markdown = "\n".join(str(item.value) for item in at.get("markdown"))

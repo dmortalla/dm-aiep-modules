@@ -32,6 +32,7 @@ from .contracts import (
     GraphTopology,
     RuntimeId,
 )
+from .hosted_policy import allowed_hosted_target
 from .live_errors import LiveExecutionError, LiveFailureCategory
 from .topologies import topology_plan
 
@@ -54,6 +55,7 @@ class ExecutionClass(StrEnum):
 
     DETERMINISTIC_OFFLINE = "deterministic_offline"
     LOCAL_MODEL_INFERENCE = "local_model_inference"
+    HOSTED_MODEL_INFERENCE = "hosted_model_inference"
 
 
 def _visible(value: str) -> str:
@@ -205,12 +207,12 @@ def role_schema(role: GraphRole) -> type[ModelProduced]:
 class ModelSelection(LiveContract):
     """Application-owned provider and model identity; never a credential.
 
-    Only local open-weight execution is representable. Hosted execution would
-    need a deliberate, human-approved change to this contract, so no value of
-    any field can escalate a run to a billable provider.
+    Hosted targets require a separate allowlist and execution boundary.
     """
 
-    execution_class: Literal[ExecutionClass.LOCAL_MODEL_INFERENCE]
+    execution_class: Literal[
+        ExecutionClass.LOCAL_MODEL_INFERENCE, ExecutionClass.HOSTED_MODEL_INFERENCE
+    ]
     provider: Annotated[str, Field(strict=True, pattern=r"^[a-z][a-z0-9_]{0,31}$")]
     # A name, optional path segments and one optional tag; never a URL.
     model: Annotated[
@@ -224,6 +226,14 @@ class ModelSelection(LiveContract):
             ),
         ),
     ]
+
+    @model_validator(mode="after")
+    def hosted_target(self) -> "ModelSelection":
+        if self.execution_class == ExecutionClass.HOSTED_MODEL_INFERENCE and (
+            not allowed_hosted_target(self.provider, self.model)
+        ):
+            raise ValueError("Hosted model is outside the application allowlist.")
+        return self
 
 
 class LiveBudget(LiveContract):
@@ -366,8 +376,8 @@ class ModelUsage(LiveContract):
 class LiveAccounting(LiveContract):
     """Application-counted calls plus provider-reported usage when available.
 
-    No monetary amount is representable: local inference has no provider
-    charge, and that is a statement about billing, not about compute being free.
+    Hosted billing is managed by the provider project. Accounting holds only
+    application call counts and provider-reported token usage.
     """
 
     model_calls: Annotated[
@@ -376,9 +386,9 @@ class LiveAccounting(LiveContract):
     repair_attempts: Annotated[int, Field(strict=True, ge=0, le=MAX_REPAIR_ATTEMPTS)]
     transport_retries: Literal[0] = 0
     usage: ModelUsage
-    cost_status: Literal["no_provider_charge_local_compute"] = (
-        "no_provider_charge_local_compute"
-    )
+    cost_status: Literal[
+        "no_provider_charge_local_compute", "user_provider_billing"
+    ] = "no_provider_charge_local_compute"
 
     @model_validator(mode="after")
     def repairs_are_counted_calls(self) -> "LiveAccounting":
@@ -451,7 +461,9 @@ class LiveEvidence(LiveContract):
 
     workflow_id: CanonicalUUID
     task_id: CanonicalUUID
-    execution_class: Literal[ExecutionClass.LOCAL_MODEL_INFERENCE]
+    execution_class: Literal[
+        ExecutionClass.LOCAL_MODEL_INFERENCE, ExecutionClass.HOSTED_MODEL_INFERENCE
+    ]
     runtime: Literal[RuntimeId.LANGGRAPH]
     topology: Literal[GraphTopology.SEQUENTIAL]
     status: Literal[ExecutionStatus.COMPLETED]
@@ -485,6 +497,12 @@ class LiveEvidence(LiveContract):
             tuple(record.model_dump_json() for record in self.contributions)
             != tuple(record.model_dump_json() for record in expected)
             or self.selection.execution_class != self.execution_class
+            or self.accounting.cost_status
+            != (
+                "user_provider_billing"
+                if self.execution_class == ExecutionClass.HOSTED_MODEL_INFERENCE
+                else "no_provider_charge_local_compute"
+            )
             or self.accounting.model_calls > self.budget.max_model_calls
             or self.accounting.repair_attempts > self.budget.max_repair_attempts
             or self.duration_ms > self.budget.deadline_ms

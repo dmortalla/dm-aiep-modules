@@ -29,6 +29,7 @@ MAX_BATCH_BYTES = 65536
 NAMESPACES = {
     EvidenceSource.SYNTHETIC_OFFLINE: "module6.live.synthetic",
     EvidenceSource.LOCAL_PROVIDER_EXECUTION: "module6.live.local",
+    EvidenceSource.HOSTED_PROVIDER_EXECUTION: "module6.live.hosted",
 }
 
 

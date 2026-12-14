@@ -112,7 +112,7 @@ def test_default_render_and_credentials_never_enable_live(monkeypatch):
     assert PRIVATE not in rendered(at)
     assert at.text_input == []
     # Live has no provider/budget/credential configuration controls.
-    live = next(tab for tab in at.tabs if tab.label == "Live / BYOK")
+    live = next(tab for tab in at.tabs if tab.label == "Local Ollama")
     assert not live.get("text_area") and not live.get("number_input")
     assert ConsoleSession().run_authorized_local().failure == "unavailable"
 
@@ -427,9 +427,9 @@ def test_real_trusted_embedding_seam_enables_only_explicit_once(
     assert not at.exception and fake.calls == []
     assert "public/deployed live execution is unavailable" in rendered(at).lower()
     # The header posture is case-insensitive: restored from the accepted S5 pins.
-    assert "local live/byok: available" in rendered(at).lower()
+    assert "local ollama: available" in rendered(at).lower()
     assert "public live: unavailable" in rendered(at).lower()
-    live = next(tab for tab in at.tabs if tab.label == "Live / BYOK")
+    live = next(tab for tab in at.tabs if tab.label == "Local Ollama")
     assert not live.button(key="local_live_run").disabled
     at.button(key="local_live_run").click().run()
     assert not at.exception and len(fake.calls) == 1
@@ -463,7 +463,7 @@ def test_private_wrapper_enables_only_explicit_once(monkeypatch):
 
     assert not at.exception
     assert fake.calls == []
-    live = next(tab for tab in at.tabs if tab.label == "Live / BYOK")
+    live = next(tab for tab in at.tabs if tab.label == "Local Ollama")
     assert not live.button(key="local_live_run").disabled
 
     at.button(key="local_live_run").click().run()
@@ -496,7 +496,7 @@ def test_session_state_never_holds_authority_after_success_or_failure(enabled):
 def test_live_tab_offers_one_action_and_no_execution_configuration(enabled):
     """O,Q: no provider/model/budget/retry/endpoint/prompt/secret controls."""
     at = app()
-    live = next(tab for tab in at.tabs if tab.label == "Live / BYOK")
+    live = next(tab for tab in at.tabs if tab.label == "Local Ollama")
     for kind in (
         "text_input",
         "text_area",

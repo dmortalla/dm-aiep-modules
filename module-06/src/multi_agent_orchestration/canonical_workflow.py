@@ -17,7 +17,13 @@ from .canonical_contracts import (
     LiveWorkflowEvent,
 )
 from .contracts import GraphRole
-from .live_contracts import LiveFailure, LiveWorkflowResult, require_live_authorization
+from .hosted_gateway import RunCredential, hosted_gateway
+from .live_contracts import (
+    ExecutionClass,
+    LiveFailure,
+    LiveWorkflowResult,
+    require_live_authorization,
+)
 from .live_errors import LiveExecutionError, LiveFailureCategory, LiveValidationError
 from .live_execution import LiveRuntimeError, execute_live_workflow
 from .live_observation import (
@@ -56,6 +62,7 @@ async def _execute_canonical_workflow(
     *,
     authorization: object = None,
     gateway_factory: Callable[[], ModelGateway] | None = None,
+    credential: RunCredential | None = None,
     observer: Observability | None = None,
     workflow_id: UUID | str | None = None,
     task_id: UUID | str | None = None,
@@ -68,6 +75,7 @@ async def _execute_canonical_workflow(
         gateway_factory: Trusted source-backed offline dependency injection. Every
             override is classified synthetic; omit only for separately authorized
             real local execution. No callable is accepted from model output.
+        credential: Single-use input for the fixed, separately authorized hosted path.
         observer: Optional trusted bounded local Observability instance.
         workflow_id: Optional application correlation identifier.
         task_id: Optional application task identifier.
@@ -84,9 +92,11 @@ async def _execute_canonical_workflow(
     task authorizes no real execution; fresh human HITL is still required.
     """
     source = (
-        EvidenceSource.LOCAL_PROVIDER_EXECUTION
-        if gateway_factory is None
-        else EvidenceSource.SYNTHETIC_OFFLINE
+        EvidenceSource.SYNTHETIC_OFFLINE
+        if gateway_factory is not None
+        else EvidenceSource.HOSTED_PROVIDER_EXECUTION
+        if credential is not None
+        else EvidenceSource.LOCAL_PROVIDER_EXECUTION
     )
     identity = validate_live_data(
         LiveFailure,
@@ -224,9 +234,14 @@ async def _execute_canonical_workflow(
     runtime_returned = False
     try:
         auth = require_live_authorization(authorization)
-        if (
-            auth.selection.provider != CANONICAL_PROVIDER
-            or auth.selection.model != CANONICAL_MODEL
+        hosted = auth.selection.execution_class == ExecutionClass.HOSTED_MODEL_INFERENCE
+        if (hosted != (source == EvidenceSource.HOSTED_PROVIDER_EXECUTION)) or (
+            not hosted
+            and (
+                credential is not None
+                or auth.selection.provider != CANONICAL_PROVIDER
+                or auth.selection.model != CANONICAL_MODEL
+            )
         ):
             raise LiveRuntimeError(identity)
         selection = auth.selection
@@ -239,9 +254,10 @@ async def _execute_canonical_workflow(
         result = await execute_live_workflow(
             instruction,
             authorization=auth,
-            gateway_factory=_local_gateway
-            if gateway_factory is None
-            else gateway_factory,
+            gateway_factory=hosted_gateway
+            if hosted
+            else gateway_factory or _local_gateway,
+            credential=credential,
             workflow_id=identity.workflow_id,
             task_id=identity.task_id,
             role_validated=validated,
@@ -358,6 +374,7 @@ async def execute_canonical_workflow(
     *,
     authorization: object = None,
     gateway_factory: Callable[[], ModelGateway] | None = None,
+    credential: RunCredential | None = None,
     observer: Observability | None = None,
     workflow_id: UUID | str | None = None,
     task_id: UUID | str | None = None,
@@ -369,6 +386,7 @@ async def execute_canonical_workflow(
         authorization: Explicit accepted LiveAuthorization; no default authority.
         gateway_factory: Trusted source-backed synthetic override. Omit only for
             separately authorized real local execution through the reviewed adapter.
+        credential: Single-use input for the separately authorized hosted path.
         observer: Optional bounded synchronous local observation infrastructure.
         workflow_id: Optional application-owned correlation identifier.
         task_id: Optional application-owned task identifier.
@@ -386,6 +404,7 @@ async def execute_canonical_workflow(
             instruction,
             authorization=authorization,
             gateway_factory=gateway_factory,
+            credential=credential,
             observer=observer,
             workflow_id=workflow_id,
             task_id=task_id,
@@ -399,3 +418,6 @@ async def execute_canonical_workflow(
         error.__cause__ = None
         error.__suppress_context__ = True
         raise
+    finally:
+        if type(credential) is RunCredential:
+            credential.clear()

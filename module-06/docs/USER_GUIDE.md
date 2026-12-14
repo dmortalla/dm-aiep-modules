@@ -55,7 +55,7 @@ For local zero-key use:
 - `uv`
 - dependencies already available for offline synchronization
 
-### Trusted-local Live/BYOK review
+### Local Ollama review
 
 The real-local live path is for a trusted private operator only.
 
@@ -66,7 +66,14 @@ It requires:
 - the application-owned trusted runtime capability
 - a fresh explicit authorization for each run
 
-No secret is pasted into the Streamlit page.
+Local Ollama requires no provider key.
+
+### Hosted Live BYOK workstation review
+
+Use the separate trusted-workstation launcher and a Gemini API key from your
+own Google project, or sign in to an enabled deployment with a verified Google
+account. Review the [hosted run instructions and current acceptance
+status](adr/009-hosted-byok-workstation.md) before authorizing inference.
 
 ---
 
@@ -83,14 +90,16 @@ Open the loopback URL printed by the launcher, normally:
 
 `http://127.0.0.1:8501`
 
-The cockpit should open with six tabs:
+The published cockpit has six tabs, with **Live / BYOK** in the third position.
+The local candidate has seven tabs:
 
 1. **Guide**
 2. **Deterministic Demo**
-3. **Live / BYOK**
-4. **Operations**
-5. **LangSmith Tracing**
-6. **Implementation Evidence**
+3. **Local Ollama**
+4. **Live BYOK**
+5. **Operations**
+6. **LangSmith Tracing**
+7. **Implementation Evidence**
 
 The **Guide** tab is the recommended starting point.
 
@@ -179,7 +188,7 @@ Understand the system before running anything.
 1. Open **Guide**.
 2. Read:
    - what the module demonstrates;
-   - how to explore the six tabs;
+   - how to explore the cockpit tabs;
    - the deterministic-vs-live distinction;
    - evidence and deployment boundaries.
 3. Confirm the Guide states that rendering performs no:
@@ -508,7 +517,7 @@ It is **not** evidence of:
 
 ---
 
-# Walkthrough 10 — Inspect Live / BYOK
+# Walkthrough 10 — Inspect Local Ollama
 
 ## Goal
 
@@ -516,7 +525,7 @@ Understand the trusted-local live boundary and the public fail-closed posture.
 
 ## Public or stock launcher behavior
 
-Open **Live / BYOK**.
+Open **Local Ollama** in the candidate or **Live / BYOK** in the published cockpit.
 
 ### Expected result
 
@@ -575,7 +584,7 @@ It does not prove:
 
 Distinguish current execution from preserved historical evidence.
 
-On **Live / BYOK**, expand:
+On **Local Ollama** in the candidate or **Live / BYOK** in the published cockpit, expand:
 
 **Recorded historical real-local runs (not current)**
 
@@ -769,7 +778,9 @@ A reviewer should be able to verify all of the following:
 - rerenders never execute;
 - no automatic retries occur in the accepted live profile;
 - public deployment cannot execute the operator's local live path;
-- credentials, where required by a provider, stay with the trusted runtime and are never entered into the public page;
+- hosted BYOK accepts a single-use provider key through a masked form, only
+  from the workstation launcher or an owner-authorized sign-in. Anonymous
+  visitors get no key entry;
 - credential presence never grants execution authority;
 - no automatic LangSmith write occurs from page rendering;
 - no automatic Operations query occurs from page rendering;

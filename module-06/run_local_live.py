@@ -20,7 +20,6 @@ def main() -> None:
     """Start the hardened loopback Streamlit server for a private operator."""
     cli.main(
         [
-            "streamlit",
             "run",
             str(APP),
             "--server.address=127.0.0.1",

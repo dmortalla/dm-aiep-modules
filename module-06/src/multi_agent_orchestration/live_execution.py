@@ -15,13 +15,17 @@ import time
 from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
+from time import time as _wall_clock
 from typing import TypedDict
 from uuid import UUID, uuid4
 
 from .contracts import GraphRole, GraphTopology
+from .hosted_gateway import RunCredential, hosted_gateway
+from .hosted_policy import hosted_budget
 from .live_contracts import (
     LIVE_ROLES,
     MAX_TOKEN_COUNT,
+    ExecutionClass,
     LiveAuthorization,
     LiveEvidence,
     LiveFailure,
@@ -42,6 +46,7 @@ from .topologies import topology_plan
 
 MAX_PACKET = 110_000
 MAX_REQUEST_PACKET = 60_000
+GatewayFactory = Callable[[], ModelGateway] | Callable[[str], ModelGateway]
 REAP_RESERVE_SECONDS = 0.25
 REAP_TIMEOUT_SECONDS = 2.0
 
@@ -216,7 +221,9 @@ class _Run:
             raise LiveExecutionError(LiveFailureCategory.UNEXPECTED_PROVIDER_FAILURE)
         return packet
 
-    async def start(self, factory: Callable[[], ModelGateway]) -> None:
+    async def start(
+        self, factory: GatewayFactory, credential: RunCredential | None
+    ) -> None:
         self.remaining()
         source = inspect.getsourcefile(factory)
         if source is None or "<" in factory.__qualname__:
@@ -245,6 +252,8 @@ class _Run:
                 factory.__module__,
                 factory.__qualname__,
                 source,
+                # Absolute wall-clock deadline for the worker's own watchdog.
+                repr(_wall_clock() + self.deadline - time.monotonic() + 3.0),
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
@@ -276,6 +285,9 @@ class _Run:
         self.process = spawning.result()
         if interrupted:
             raise asyncio.CancelledError() from None
+        if credential is not None:
+            self.process.stdin.write(json.dumps(credential.take()).encode() + b"\n")
+            await self.process.stdin.drain()
         if await self.packet() != {"ready": True}:
             raise LiveExecutionError(LiveFailureCategory.UNEXPECTED_PROVIDER_FAILURE)
 
@@ -356,7 +368,8 @@ async def execute_live_workflow(
     instruction: str,
     *,
     authorization: object,
-    gateway_factory: Callable[[], ModelGateway],
+    gateway_factory: GatewayFactory,
+    credential: RunCredential | None = None,
     workflow_id: UUID | str | None = None,
     task_id: UUID | str | None = None,
     role_validated: Callable[[GraphRole, int, int], None] | None = None,
@@ -367,9 +380,10 @@ async def execute_live_workflow(
     Args:
         instruction: Bounded untrusted task content, never execution authority.
         authorization: Explicit authority, canonicalized before factory execution.
-        gateway_factory: Trusted importable zero-argument application factory.
+        gateway_factory: Trusted importable application factory.
             It runs in a child; parent object mutations are not shared. It must
             not spawn independent descendants. No factory or provider is defaulted.
+        credential: Single-use stdin input for the reviewed hosted factory only.
         workflow_id: Optional application correlation identifier.
         task_id: Optional application task identifier.
         supervisor_observed: Trusted local hook for post-cleanup supervisor facts.
@@ -399,6 +413,7 @@ async def execute_live_workflow(
             instruction,
             authorization=authorization,
             gateway_factory=gateway_factory,
+            credential=credential,
             workflow_id=workflow_id,
             task_id=task_id,
             role_validated=role_validated,
@@ -412,13 +427,17 @@ async def execute_live_workflow(
         error.__cause__ = None
         error.__suppress_context__ = True
         raise
+    finally:
+        if type(credential) is RunCredential:
+            credential.clear()
 
 
 async def _execute_live_workflow(
     instruction: str,
     *,
     authorization: object,
-    gateway_factory: Callable[[], ModelGateway],
+    gateway_factory: GatewayFactory,
+    credential: RunCredential | None,
     workflow_id: UUID | str | None,
     task_id: UUID | str | None,
     role_validated: Callable[[GraphRole, int, int], None] | None,
@@ -462,6 +481,21 @@ async def _execute_live_workflow(
     if not unicode_valid:
         raise LiveValidationError() from None
     run = _Run(auth, identity, began)
+    hosted = auth.selection.execution_class == ExecutionClass.HOSTED_MODEL_INFERENCE
+    if (
+        hosted
+        and (
+            gateway_factory is not hosted_gateway
+            or type(credential) is not RunCredential
+        )
+    ) or (not hosted and (gateway_factory is hosted_gateway or credential is not None)):
+        raise LiveRuntimeError(
+            run.failure(LiveFailureCategory.AUTHORIZATION_REFUSED)
+        ) from None
+    if hosted and auth.budget != hosted_budget():
+        raise LiveRuntimeError(
+            run.failure(LiveFailureCategory.BUDGET_REFUSED)
+        ) from None
     if auth.budget.deadline_ms <= REAP_RESERVE_SECONDS * 1000:
         # A represented budget need not be sufficient for process supervision.
         # Refuse before allocating a child when it cannot fund the reap reserve.
@@ -528,7 +562,7 @@ async def _execute_live_workflow(
             ):
                 graph.add_edge(left, right)
             compiled = graph.compile()
-            await run.start(gateway_factory)
+            await run.start(gateway_factory, credential)
             with import_module("langsmith").tracing_context(enabled=False):
                 final = await compiled.ainvoke(
                     {"phase": 0}, config={"max_concurrency": 1, "recursion_limit": 4}
@@ -560,6 +594,11 @@ async def _execute_live_workflow(
                         "model_calls": run.calls,
                         "repair_attempts": run.repairs,
                         "usage": usage,
+                        "cost_status": (
+                            "user_provider_billing"
+                            if hosted
+                            else "no_provider_charge_local_compute"
+                        ),
                     },
                     "duration_ms": (time.monotonic() - began) * 1000,
                     "contributions": [
