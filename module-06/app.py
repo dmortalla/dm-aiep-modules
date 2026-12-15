@@ -1,6 +1,7 @@
 """Module 6 presentation only; execution, authority and curation live in services."""
 
 import streamlit as st
+from branding import ASSETS, render_brand_footer, render_brand_header
 from cockpit_byok_ui import render_hosted_byok
 from multi_agent_orchestration.cockpit_view import (
     CURATED_LANGSMITH_DELIVERY,
@@ -36,7 +37,9 @@ from multi_agent_orchestration.console import (
 from multi_agent_orchestration.observability_contracts import Outcome
 
 st.set_page_config(
-    page_title="Module 6 operations", page_icon=":material/account_tree:", layout="wide"
+    page_title="Module 6 operations",
+    page_icon=str(ASSETS / "favicon.png"),
+    layout="wide",
 )
 if type(st.session_state.get("console")) is not ConsoleSession:
     st.session_state.console = ConsoleSession()
@@ -106,7 +109,7 @@ def render_page_intro(title: str, purpose: str) -> None:
     st.info(purpose)
 
 
-def render_techademy_footer() -> None:
+def render_techademy_footer(key: str) -> None:
     """Render the standard Techademy attribution for the active cockpit page."""
     st.divider()
     left, center, right = st.columns([1.0, 3.4, 1.2])
@@ -121,7 +124,9 @@ def render_techademy_footer() -> None:
         )
     with right:
         st.caption("Module 6  |  User Cockpit v0.6.0")
+    render_brand_footer(key)
 
+render_brand_header()
 st.title("Multi-Agent Orchestration System: User Cockpit")
 st.caption(
     "Production-grade multi-agent orchestration • deterministic local "
@@ -732,7 +737,7 @@ with demo_tab:
             "recorded in the Module 6 traceability document, not on this page."
         )
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_1")
 
 with live_tab:
     st.info(
@@ -838,11 +843,11 @@ with live_tab:
                 f"{record.reference_id or 'none recorded'}"
             )
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_2")
 
 with hosted_tab:
     render_hosted_byok()
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_3")
 
 with ops_tab:
     st.caption(
@@ -984,7 +989,7 @@ with ops_tab:
                 # inert text. Never usable from a visitor's browser host.
                 st.text(f"Dashboard (current host only): {obs.dashboard_reference}")
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_4")
 
 with tracing_tab:
     st.info(
@@ -1100,7 +1105,7 @@ with tracing_tab:
             )
             st.text(f"Inspected recorded trace: {obs.target_trace_id}")
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_5")
 
 with guide_tab:
     st.info(
@@ -1169,7 +1174,7 @@ with guide_tab:
         st.subheader(section.title)
         st.write(section.body)
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_6")
 with implementation_tab:
     render_page_intro(
         "Implementation Evidence",
@@ -1367,4 +1372,4 @@ exporter = OTLPMetricExporter(
         "of a current external service state or hosted production deployment."
     )
 
-    render_techademy_footer()
+    render_techademy_footer("brand_footer_7")
