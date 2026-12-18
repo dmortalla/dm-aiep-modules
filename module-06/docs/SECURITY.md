@@ -1,4 +1,27 @@
-﻿# Module 6 Security
+# Module 6 Security
+
+## Current hosted Live BYOK posture — Step 14
+
+The owner confirms ongoing activation at [the existing Module 6 app](https://dm-aiep-modules-module-06.streamlit.app/) after approving Step 13.1 on 2026-12-18. Activation was not independently re-observed in this documentation assignment. Anonymous visitors retain deterministic, keyless access. Hosted **Live BYOK** requires Google sign-in with verified email, a user-entered Gemini key from that user's own project, and **Authorize and run once** for each run. Google Audience Testing is not a basic-sign-in user allowlist: any qualifying verified Google account can sign in. There is a model allowlist, not a user allowlist.
+
+The allowlisted model is `gemini-3.5-flash-lite` only. Current code limits each workflow to three sequential calls, zero repairs, retries or fallback, concurrency one, 20 seconds per call and 75 seconds overall. Task input is limited to 1,500 characters; output is requested at 1,500 tokens per call (reported output plus thinking is checked), role text to 12,000 bytes and HTTP replies to 64,000 bytes. These are execution bounds, not a guaranteed currency cap. Each user is responsible for their Google project billing and quota; free billing is not guaranteed. Use synthetic, non-sensitive tasks.
+
+Admission allows one active hosted run per process, with no queue, five admitted starts per identity and sixty total starts per rolling hour. These in-memory quotas reset on restart and are not shared between serving processes. The single-process setting is an owner assertion; topology and resource evidence is limited, and other signed-in users can occupy shared capacity. A lease expiring is not proof that a worker terminated; a paused container cannot execute its watchdog until scheduled again. Already dispatched provider requests can continue and be billed.
+
+**Local Ollama** remains a separate trusted-local option through `run_local_live.py`, requiring its own explicit authorization and no hosted provider key. It is not enabled for remote visitors by hosted Google sign-in. The Ollama NORMAL profile is separate from the hosted limits above.
+
+### Evidence and accepted residual risks
+
+Step 12.8 independently accepted one bounded deployed workflow and subsequent disablement: three calls, 961 input / 138 output tokens and 4.68 seconds. Completion, counters and worker reaping were application-reported; Free Tier and the provider's daily three-request aggregate were human-confirmed. Exact USD billing was not measured. That single-run approval did not authorize ongoing activation.
+
+Step 13.1 and its human activation decision addendum record the later approval for ongoing access. The owner accepted cookies without Secure (extending earlier acceptance to this wider audience; deployed HSTS unverified), untested hostile WebSocket Origin refusal, and user isolation supported by design/offline tests rather than a live two-user demonstration. Log screening had retention, completeness, correlation and key-pattern limits; recurring file-watch warnings were assessed nonfatal, with secrets polling retained. Resource headroom was not measured. Legitimate WebSocket HTTP 101 does not establish hostile-Origin refusal. These facts do not establish general production readiness, universal security or guaranteed free usage.
+
+Evidence provenance: `module-06-live-byok-step12.8-claude-reviewer-report.txt`, `module-06-live-byok-step13.1-claude-reviewer-report.txt` and `module-06-live-byok-step13.1-human-activation-decision-addendum.txt` in the owner's external TECHADEMY evidence directory. This assignment reused those records; it performed no inference, deployment or fresh hosted checks.
+
+### Owner disable procedure
+
+In the existing hosting console, set `[hosted_byok] enabled=false`, then reload the app and confirm **Hosted execution is disabled in this cockpit** with no key form. Disable on suspected key/data exposure, a key form visible without sign-in, a broken run limit, unexpected cost, serious resource failure or withdrawal of approval. Disabling admission does not cancel an already admitted run or reverse an already dispatched provider charge. Reassess before changing capability, host, hosting, sign-in or Streamlit version. This is an operating procedure, not a configuration change performed by this assignment.
+
 
 ## Status
 
@@ -6,11 +29,9 @@ Hosted Tier 1 admission and hourly quotas are process-local and reset on
 restart; the human accepted residual overlap and empirical topology verification.
 A separate watchdog enforces monotonic and wall-clock worker deadlines and
 observes supervisor pipe loss without reading credential or protocol bytes. The
-Linux branch has offline WSL termination coverage; deployed worker start/reap
-remains unverified. The admission lease also uses both clocks. Lease expiry is
+Linux branch has offline WSL termination coverage; deployed worker reaping is application-reported in Step 12.8, not independently measured at OS level. The admission lease also uses both clocks. Lease expiry is
 not proof of termination, including while a container is paused. An already
-dispatched provider request may continue or be billed. Public live enablement
-remains subject to deployed security acceptance.
+dispatched provider request may continue or be billed. Ongoing hosted activation is owner-confirmed under the Step 13.1 risk acceptance above.
 
 Initial production-grade threat model for Architecture B+.
 
@@ -121,7 +142,7 @@ the risk.
 
 Security tests must never be removed or weakened merely to obtain green status.
 
-## Hosted BYOK candidate
+## Hosted BYOK boundary
 
 By default the public entry point offers no key form and never embeds either
 private runtime. Environment flags, provider credentials, browser headers and
@@ -165,12 +186,11 @@ categories, and the adapter rejects echoed credentials before content reaches
 the graph. LangSmith and OTel projections are local. The Gemini endpoint is
 the only destination used by the hosted adapter.
 
-Before independently approving the deployed path, verify authenticated TLS and
+For future assurance work, verify authenticated TLS and
 WebSocket upgrade/origin enforcement, issuer and subject binding and
 revocation on submit, caller/worker isolation across two concurrent identities,
 secret-free proxy/WebSocket logs and crash records, role-restricted access to
 results, replay and cancellation behavior, rate and concurrency limits per
 identity and deployment, and network denial of private service destinations.
 Verify that stock public settings and requests cannot inject either private
-runtime. The public enablement decision and the separately authorized provider
-test are tracked in [ADR-009](adr/009-hosted-byok-workstation.md).
+runtime. Historical enablement and provider-test gates, and their current disposition, are tracked in [ADR-009](adr/009-hosted-byok-workstation.md).

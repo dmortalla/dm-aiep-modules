@@ -1,10 +1,33 @@
 # Module 6 User Guide
 
+## Current hosted Live BYOK posture — Step 14
+
+The owner confirms ongoing activation at [the existing Module 6 app](https://dm-aiep-modules-module-06.streamlit.app/) after approving Step 13.1 on 2026-12-18. Activation was not independently re-observed in this documentation assignment. Anonymous visitors retain deterministic, keyless access. Hosted **Live BYOK** requires Google sign-in with verified email, a user-entered Gemini key from that user's own project, and **Authorize and run once** for each run. Google Audience Testing is not a basic-sign-in user allowlist: any qualifying verified Google account can sign in. There is a model allowlist, not a user allowlist.
+
+The allowlisted model is `gemini-3.5-flash-lite` only. Current code limits each workflow to three sequential calls, zero repairs, retries or fallback, concurrency one, 20 seconds per call and 75 seconds overall. Task input is limited to 1,500 characters; output is requested at 1,500 tokens per call (reported output plus thinking is checked), role text to 12,000 bytes and HTTP replies to 64,000 bytes. These are execution bounds, not a guaranteed currency cap. Each user is responsible for their Google project billing and quota; free billing is not guaranteed. Use synthetic, non-sensitive tasks.
+
+Admission allows one active hosted run per process, with no queue, five admitted starts per identity and sixty total starts per rolling hour. These in-memory quotas reset on restart and are not shared between serving processes. The single-process setting is an owner assertion; topology and resource evidence is limited, and other signed-in users can occupy shared capacity. A lease expiring is not proof that a worker terminated; a paused container cannot execute its watchdog until scheduled again. Already dispatched provider requests can continue and be billed.
+
+**Local Ollama** remains a separate trusted-local option through `run_local_live.py`, requiring its own explicit authorization and no hosted provider key. It is not enabled for remote visitors by hosted Google sign-in. The Ollama NORMAL profile is separate from the hosted limits above.
+
+### Evidence and accepted residual risks
+
+Step 12.8 independently accepted one bounded deployed workflow and subsequent disablement: three calls, 961 input / 138 output tokens and 4.68 seconds. Completion, counters and worker reaping were application-reported; Free Tier and the provider's daily three-request aggregate were human-confirmed. Exact USD billing was not measured. That single-run approval did not authorize ongoing activation.
+
+Step 13.1 and its human activation decision addendum record the later approval for ongoing access. The owner accepted cookies without Secure (extending earlier acceptance to this wider audience; deployed HSTS unverified), untested hostile WebSocket Origin refusal, and user isolation supported by design/offline tests rather than a live two-user demonstration. Log screening had retention, completeness, correlation and key-pattern limits; recurring file-watch warnings were assessed nonfatal, with secrets polling retained. Resource headroom was not measured. Legitimate WebSocket HTTP 101 does not establish hostile-Origin refusal. These facts do not establish general production readiness, universal security or guaranteed free usage.
+
+Evidence provenance: `module-06-live-byok-step12.8-claude-reviewer-report.txt`, `module-06-live-byok-step13.1-claude-reviewer-report.txt` and `module-06-live-byok-step13.1-human-activation-decision-addendum.txt` in the owner's external TECHADEMY evidence directory. This assignment reused those records; it performed no inference, deployment or fresh hosted checks.
+
+### Owner disable procedure
+
+In the existing hosting console, set `[hosted_byok] enabled=false`, then reload the app and confirm **Hosted execution is disabled in this cockpit** with no key form. Disable on suspected key/data exposure, a key form visible without sign-in, a broken run limit, unexpected cost, serious resource failure or withdrawal of approval. Disabling admission does not cancel an already admitted run or reverse an already dispatched provider charge. Reassess before changing capability, host, hosting, sign-in or Streamlit version. This is an operating procedure, not a configuration change performed by this assignment.
+
+
 ## Multi-Agent Systems & Orchestration — Reviewer Walkthrough
 
 This guide provides a practical review path through the Module 6 Streamlit cockpit.
 
-Module 6 demonstrates production-grade multi-agent orchestration with:
+Module 6 demonstrates multi-agent orchestration and bounded engineering controls with:
 
 - LangGraph
 - CrewAI
@@ -17,7 +40,7 @@ Module 6 demonstrates production-grade multi-agent orchestration with:
 - OpenTelemetry → Collector → Prometheus → Grafana operational observability
 - explicit evidence classifications that separate deterministic, synthetic, real-local, recorded, and current evidence
 
-The public reviewer deployment is intentionally deterministic and no-key. Public live execution is unavailable by design.
+The public reviewer deployment is intentionally deterministic and no-key. Hosted BYOK is available to signed-in users under the owner-approved limits below.
 
 A focused first review takes about 15–20 minutes.
 
@@ -44,7 +67,7 @@ The public deployment supports:
 - explicit current LangSmith inspection posture
 - Implementation Evidence
 
-The public deployment does **not** enable local Live/BYOK execution.
+The public deployment does **not** enable the private-local Ollama runtime. Hosted Live BYOK is a separate signed-in option.
 
 ### Local deterministic review
 
@@ -68,12 +91,26 @@ It requires:
 
 Local Ollama requires no provider key.
 
-### Hosted Live BYOK workstation review
+### Hosted Live BYOK review
 
 Use the separate trusted-workstation launcher and a Gemini API key from your
 own Google project, or sign in to an enabled deployment with a verified Google
 account. Review the [hosted run instructions and current acceptance
 status](adr/009-hosted-byok-workstation.md) before authorizing inference.
+
+For the existing hosted app:
+
+1. Open **Live BYOK** and sign in with Google using an account with verified email.
+2. Select `gemini` / `gemini-3.5-flash-lite` and review the displayed bounds.
+3. Confirm your own project's billing tier and quota. Enter your Gemini key
+   directly into the masked application form; never put it in task text or chat.
+4. Use synthetic, non-sensitive task text, confirm the authorization checkbox
+   and select **Authorize and run once**. Key entry alone does not start a run.
+5. Inspect role outcomes, transitions, calls, tokens, duration and cleanup.
+   Submission clears the key field. **Cancel hosted run** requests cancellation;
+   already dispatched requests can still complete or incur charges. Failure
+   does not trigger retries, repairs or fallback. Any later run requires fresh
+   explicit authorization; do not rerun merely to obtain better evidence.
 
 ---
 
@@ -90,8 +127,7 @@ Open the loopback URL printed by the launcher, normally:
 
 `http://127.0.0.1:8501`
 
-The published cockpit has six tabs, with **Live / BYOK** in the third position.
-The local candidate has seven tabs:
+The current cockpit has seven tabs:
 
 1. **Guide**
 2. **Deterministic Demo**
@@ -202,7 +238,7 @@ Understand the system before running anything.
 You should see explicit separation between:
 
 - deterministic local demonstration
-- operator-only live model execution
+- separate trusted-local Ollama and signed-in hosted Gemini execution
 - recorded historical observability evidence
 - current-host checks
 - implementation evidence
@@ -525,7 +561,7 @@ Understand the trusted-local live boundary and the public fail-closed posture.
 
 ## Public or stock launcher behavior
 
-Open **Local Ollama** in the candidate or **Live / BYOK** in the published cockpit.
+Open **Local Ollama**.
 
 ### Expected result
 
@@ -535,7 +571,7 @@ No readiness probe, credential lookup, or provider call should occur merely by o
 
 ### What this proves
 
-Public live execution is intentionally unavailable by design.
+Hosted BYOK is owner-authorized; the private-local Ollama path remains unavailable to public visitors.
 
 A public visitor cannot spend the operator's local compute or use an operator credential.
 
@@ -584,7 +620,7 @@ It does not prove:
 
 Distinguish current execution from preserved historical evidence.
 
-On **Local Ollama** in the candidate or **Live / BYOK** in the published cockpit, expand:
+On **Local Ollama**, expand:
 
 **Recorded historical real-local runs (not current)**
 
@@ -770,7 +806,7 @@ A reviewer should be able to verify all of the following:
 - orchestration frameworks do not grant themselves application authority;
 - execution policy, budgets, evidence, and telemetry semantics are application-owned;
 - the deterministic public path is keyless;
-- public live is unavailable by design;
+- hosted BYOK requires Google sign-in, the user's own key and per-run authorization;
 - trusted-local live requires a separately injected capability;
 - local live requires explicit operator action;
 - each live run requires a fresh single-use authorization;
@@ -789,13 +825,13 @@ A reviewer should be able to verify all of the following:
 
 These controls establish tested authority and trust boundaries.
 
-They do not establish universal prompt-injection immunity, public multi-user authentication, or general production security certification.
+They do not establish universal prompt-injection immunity or general production security certification. Hosted Google authentication and its accepted residual risks are described above.
 
 ---
 
 # Cost and Reliability Controls
 
-The accepted NORMAL live profile uses:
+The separate Local Ollama NORMAL live profile uses:
 
 - workflow budget: `200000 ms`
 - per-call budget: `45000 ms`
@@ -828,7 +864,7 @@ It supports the deterministic/no-key cockpit.
 
 It does **not** claim:
 
-- public live model execution;
+- unrestricted or anonymous live model execution;
 - hosted Grafana;
 - hosted Prometheus;
 - production deployment;
@@ -892,11 +928,11 @@ Use the repository's accepted verification and project-status documentation for 
 
 ## Live / BYOK is unavailable
 
-That is expected in the public deployment and stock launcher.
+Local Ollama requires its private launcher. For hosted Live BYOK, sign in with Google; if the owner has disabled it, no key form is offered.
 
 Use the trusted private launcher only if you intentionally want real-local execution.
 
-## Opening Live / BYOK does not probe Ollama
+## Opening Local Ollama does not probe Ollama
 
 Correct.
 
@@ -999,7 +1035,7 @@ A successful review should make these properties visible:
 - recorded evidence is never substituted for a failed current action;
 - synthetic workflow evidence is never described as model reasoning;
 - live local inference requires trusted runtime capability plus fresh authorization;
-- public live is unavailable by design;
+- hosted BYOK requires Google sign-in, the user's own key and per-run authorization;
 - historical and current observability evidence remain separate;
 - LangSmith `service_read` and `unverified_write` remain separate;
 - local Prometheus/Grafana verification is not represented as hosted production telemetry;

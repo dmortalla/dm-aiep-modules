@@ -1,11 +1,33 @@
 # ADR-009 — Hosted BYOK execution boundary
 
-- Status: implemented candidate for independent review
-- Scope: Module 6 hosted BYOK enhancement on the existing B+ architecture
-- Evidence: offline adapter and cockpit verification. External inference and
-  deployment acceptance are pending.
+## Current hosted Live BYOK posture — Step 14
 
-## Decision
+The owner confirms ongoing activation at [the existing Module 6 app](https://dm-aiep-modules-module-06.streamlit.app/) after approving Step 13.1 on 2026-12-18. Activation was not independently re-observed in this documentation assignment. Anonymous visitors retain deterministic, keyless access. Hosted **Live BYOK** requires Google sign-in with verified email, a user-entered Gemini key from that user's own project, and **Authorize and run once** for each run. Google Audience Testing is not a basic-sign-in user allowlist: any qualifying verified Google account can sign in. There is a model allowlist, not a user allowlist.
+
+The allowlisted model is `gemini-3.5-flash-lite` only. Current code limits each workflow to three sequential calls, zero repairs, retries or fallback, concurrency one, 20 seconds per call and 75 seconds overall. Task input is limited to 1,500 characters; output is requested at 1,500 tokens per call (reported output plus thinking is checked), role text to 12,000 bytes and HTTP replies to 64,000 bytes. These are execution bounds, not a guaranteed currency cap. Each user is responsible for their Google project billing and quota; free billing is not guaranteed. Use synthetic, non-sensitive tasks.
+
+Admission allows one active hosted run per process, with no queue, five admitted starts per identity and sixty total starts per rolling hour. These in-memory quotas reset on restart and are not shared between serving processes. The single-process setting is an owner assertion; topology and resource evidence is limited, and other signed-in users can occupy shared capacity. A lease expiring is not proof that a worker terminated; a paused container cannot execute its watchdog until scheduled again. Already dispatched provider requests can continue and be billed.
+
+**Local Ollama** remains a separate trusted-local option through `run_local_live.py`, requiring its own explicit authorization and no hosted provider key. It is not enabled for remote visitors by hosted Google sign-in. The Ollama NORMAL profile is separate from the hosted limits above.
+
+### Evidence and accepted residual risks
+
+Step 12.8 independently accepted one bounded deployed workflow and subsequent disablement: three calls, 961 input / 138 output tokens and 4.68 seconds. Completion, counters and worker reaping were application-reported; Free Tier and the provider's daily three-request aggregate were human-confirmed. Exact USD billing was not measured. That single-run approval did not authorize ongoing activation.
+
+Step 13.1 and its human activation decision addendum record the later approval for ongoing access. The owner accepted cookies without Secure (extending earlier acceptance to this wider audience; deployed HSTS unverified), untested hostile WebSocket Origin refusal, and user isolation supported by design/offline tests rather than a live two-user demonstration. Log screening had retention, completeness, correlation and key-pattern limits; recurring file-watch warnings were assessed nonfatal, with secrets polling retained. Resource headroom was not measured. Legitimate WebSocket HTTP 101 does not establish hostile-Origin refusal. These facts do not establish general production readiness, universal security or guaranteed free usage.
+
+Evidence provenance: `module-06-live-byok-step12.8-claude-reviewer-report.txt`, `module-06-live-byok-step13.1-claude-reviewer-report.txt` and `module-06-live-byok-step13.1-human-activation-decision-addendum.txt` in the owner's external TECHADEMY evidence directory. This assignment reused those records; it performed no inference, deployment or fresh hosted checks.
+
+### Owner disable procedure
+
+In the existing hosting console, set `[hosted_byok] enabled=false`, then reload the app and confirm **Hosted execution is disabled in this cockpit** with no key form. Disable on suspected key/data exposure, a key form visible without sign-in, a broken run limit, unexpected cost, serious resource failure or withdrawal of approval. Disabling admission does not cancel an already admitted run or reverse an already dispatched provider charge. Reassess before changing capability, host, hosting, sign-in or Streamlit version. This is an operating procedure, not a configuration change performed by this assignment.
+
+
+- Status: implemented; ongoing activation authorized by the owner (Step 13.1), activation owner-confirmed at Step 14
+- Scope: Module 6 hosted BYOK enhancement on the existing B+ architecture
+- Evidence: offline verification plus the scoped deployed live acceptance in Step 12.8; current residual risks accepted in Step 13.1.
+
+## Decision (preserved architecture)
 
 Use the Gemini Developer API and the allowlisted `gemini-3.5-flash-lite` model.
 The adapter uses the repository's existing HTTPX dependency to enforce a fixed
@@ -28,7 +50,7 @@ unsupported schema keywords are ignored, so application validation stays the
 authority. Google AI Studio now issues authorization keys by default; the
 key-shape check accepts the period those keys contain.
 
-## Workstation verification procedure
+## Workstation verification procedure (separate local option)
 
 Complete the zero-charge preflight below first. From the repository root with
 the existing environment available, run
@@ -61,7 +83,7 @@ preflight (see below), and a separate run record with no payload or secret.
 
 ## Execution limits
 
-| Control | Workstation profile |
+| Control | Hosted execution profile (workstation and deployed) |
 | --- | --- |
 | Model calls | Three sequential calls, no repair, retry, fallback, tools, or grounding |
 | Admission | One active hosted run per process, no waiting queue |
@@ -78,7 +100,7 @@ billing, and readiness at scale require separate evidence.
 
 ## Deployed authorized sign-in
 
-The candidate offers self-service sign-in on a deployed app. The stock
+The implementation offers self-service sign-in on a deployed app. The stock
 `app.py` offers hosted execution only when all of the
 following hold; otherwise it shows no key field.
 
@@ -104,7 +126,7 @@ gateway worker on pipe loss or its elapsed-time deadline. A process-local
 release a newer slot. A paused container cannot execute its watchdog until
 scheduled again; lease expiry is not independent proof of termination. An
 already sent provider request may continue and incur charges. There is no
-automatic replay. Deployed security acceptance remains required.
+automatic replay. Current ongoing activation rests on the explicit Step 13.1 risk decision above, not a general deployed security certification.
 
 Operational limitations of the Tier 1 fence (Step 10.6):
 
@@ -123,7 +145,9 @@ Operational limitations of the Tier 1 fence (Step 10.6):
   Linux `pidfd_open`/`poll`/`pidfd_send_signal` branch also passed ten focused
   WSL subprocess checks covering both clocks, pipe loss, invalid deadlines,
   target exit and watchdog loss. The complete blocked-gateway path and worker
-  start/reap still need deployed Linux acceptance. Linux kernels older than 5.3
+  start/reap were not independently observed at OS level on the deployment;
+  Step 12.8 accepted the application-reported cleanup from the successful run.
+  The blocked-gateway path retains offline coverage only. Linux kernels older than 5.3
   lack `pidfd_open`; the worker then fails to start and the run fails closed.
 - A watchdog cannot act while its container is frozen. After thaw it acts within
   about 0.1 s, so overlap is bounded by the freeze plus thaw time, not proven
@@ -174,9 +198,15 @@ single_process = true
 contains. Streamlit keeps its identity cookie for 30 days; this gate also
 requires an unexpired ID token, so users sign in again when it expires.
 
-### Acceptance still required before enabling
+### Historical pre-enablement acceptance requirements
 
-Independent review of this candidate, then owner approval to create the OAuth
+This section preserves the original gates, not a new activation checklist.
+Current disposition: Step 12.8 accepted the bounded deployed run and subsequent
+disablement; Step 13.1 and the owner decision accepted the residual risks
+described above. Hostile-Origin refusal and resource headroom were not proven
+by that acceptance.
+
+The original pre-enablement gates were independent review, then owner approval to create the OAuth
 client, set secrets and deploy. On the deployed app verify: sign-in, refusal of
 anonymous access to live execution, sign-out cancellation, WebSocket origin behaviour
 (Community Cloud documents that it forces XSRF protection off, while Streamlit
@@ -184,7 +214,7 @@ documents that `[auth]` turns it on), absence of secrets in platform logs, the
 Linux worker start and reap, memory headroom, and one separately authorized
 real-provider run. Offline tests do not establish any of these.
 
-## Zero-charge verification preflight
+## Historical zero-charge verification preflight (first-run authorization)
 
 Maximum authorized provider charge for the first real run is USD 0.00. The app
 cannot check billing, so the human operator establishes every condition below
@@ -218,7 +248,7 @@ workstation launcher. If any condition cannot be established, do not run.
 
 Passing this checklist is the operator's attestation. The app and offline tests
 cannot establish eligibility or zero charge; real-provider inference is not
-verified until that run has completed successfully.
+verified by this checklist alone. Step 12.8 records the later successful bounded run with the billing qualifications above.
 
 Provider references: [model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite),
 [GenerateContent](https://aistudio.google.com/api-reference/generate-content),
