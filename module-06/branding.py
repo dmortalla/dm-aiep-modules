@@ -14,22 +14,55 @@ def render_brand_header() -> None:
 
 def render_brand_footer(key: str) -> None:
     """Display the author signature and fixed destinations in native controls."""
-    with st.container(border=True):
-        logo, identity, links = st.columns([1.1, 2.5, 3.4], vertical_alignment="center")
-        with logo:
-            st.image(str(ASSETS / "ad-astra-logo.png"), width=103, output_format="PNG")
-        with identity:
-            st.markdown("**Darrell Mortalla**")
-            st.caption("Independent AI Engineering")
-        with links:
+    with st.container(
+        key=f"personal_footer_{key}",
+        border=True,
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+        gap="small",
+    ):
+        with st.container(
+            horizontal=True,
+            vertical_alignment="center",
+            width="content",
+            gap="small",
+        ):
+            with st.container(key=f"personal_logo_{key}", width="content"):
+                st.image(
+                    str(ASSETS / "ad-astra-logo.png"),
+                    width=103,
+                    output_format="PNG",
+                )
+            st.markdown(
+                "**Darrell Mortalla**  \n*Independent AI Engineering*",
+                width="content",
+            )
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="right",
+            vertical_alignment="center",
+            width="content",
+            gap="small",
+        ):
             st.link_button(
                 "GitHub",
                 "https://github.com/dmortalla/dm-aiep-modules/tree/main/module-06",
                 key=f"{key}_github",
+                icon=":material/code:",
+                type="tertiary",
             )
             st.link_button(
                 "LinkedIn",
                 "https://www.linkedin.com/in/darrell-mortalla-77857012a",
                 key=f"{key}_linkedin",
+                icon=":material/person:",
+                type="tertiary",
             )
-            st.link_button("Portfolio", "https://dmortalla.dev", key=f"{key}_portfolio")
+            st.link_button(
+                "Portfolio",
+                "https://dmortalla.dev",
+                key=f"{key}_portfolio",
+                icon=":material/work:",
+                type="tertiary",
+            )
